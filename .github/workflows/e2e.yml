@@ -39,10 +39,9 @@ jobs:
           fi
           kind create cluster --image "$image" --config e2e/kind-config.yaml --wait 60s
 
-      - name: Pull and load rustnet image
-        run: |
-          docker pull ghcr.io/domcyrus/rustnet:latest || true
-          kind load docker-image ghcr.io/domcyrus/rustnet:latest || true
+      - name: Pull the RustNet image inside the Kind node
+        # Let the node select its own platform from the multi-arch image.
+        run: docker exec kind-control-plane crictl pull ghcr.io/domcyrus/rustnet:latest
 
       - name: Run e2e tests
         run: go test ./e2e/ -v -timeout 300s
