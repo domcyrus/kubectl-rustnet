@@ -25,18 +25,23 @@ jobs:
         run: go build -o kubectl-rustnet ./cmd/kubectl-rustnet
 
       - name: Install kind
-        run: go install sigs.k8s.io/kind@latest
+        run: go install sigs.k8s.io/kind@v0.33.0
 
       - name: Install kubectl
         uses: azure/setup-kubectl@bda439f5f36b99b262ebdcd3613869bddb064c8e # v5.2.0
 
       - name: Create kind cluster
-        run: kind create cluster --config e2e/kind-config.yaml --wait 60s
-
-      - name: Pull and load rustnet image
         run: |
-          docker pull ghcr.io/domcyrus/rustnet:latest || true
-          kind load docker-image ghcr.io/domcyrus/rustnet:latest || true
+          # Use Kind v0.33.0's default image by digest on either registry.
+          image="kindest/node:v1.37.0@sha256:a1ed56cfb0e7b93589bdf97c8cd566405a265939e3620fc4f5de89adff580ae5"
+          if docker pull "mirror.gcr.io/$image"; then
+            image="mirror.gcr.io/$image"
+          fi
+          kind create cluster --image "$image" --config e2e/kind-config.yaml --wait 60s
+
+      - name: Pull the RustNet image inside the Kind node
+        # Let the node select its own platform from the multi-arch image.
+        run: docker exec kind-control-plane crictl pull ghcr.io/domcyrus/rustnet:latest
 
       - name: Run e2e tests
         run: go test ./e2e/ -v -timeout 300s
